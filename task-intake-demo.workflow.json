@@ -1,0 +1,176 @@
+{
+  "name": "Task Intake Demo",
+  "nodes": [
+    {
+      "id": "webhook-task-intake",
+      "name": "Webhook",
+      "webhookId": "24ee143e-82e3-4957-ae17-74c6517e41e2",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.2,
+      "position": [
+        240,
+        300
+      ],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "task-intake",
+        "responseMode": "responseNode"
+      }
+    },
+    {
+      "id": "format-task",
+      "name": "Format Task",
+      "notes": "Why Code: the requested formatting combines two webhook body fields into one derived line.",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        460,
+        300
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "language": "javaScript",
+        "jsCode": "const body = $json.body ?? {};\nconst title = body.title ?? '';\nconst priority = body.priority ?? '';\nreturn [{ json: { title, priority, line: title + ' [' + priority + ']' } }];"
+      }
+    },
+    {
+      "id": "prepare-file-text",
+      "name": "Prepare Task Line",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.5,
+      "position": [
+        680,
+        300
+      ],
+      "parameters": {
+        "mode": "manual",
+        "assignments": {
+          "assignments": [
+            {
+              "id": "task-line-text",
+              "name": "text",
+              "value": "={{ $json.line + '\\n' }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true
+      }
+    },
+    {
+      "id": "convert-task-line",
+      "name": "Convert Task Line to File",
+      "type": "n8n-nodes-base.convertToFile",
+      "typeVersion": 1.2,
+      "position": [
+        900,
+        300
+      ],
+      "parameters": {
+        "operation": "toText",
+        "sourceProperty": "text",
+        "binaryPropertyName": "data",
+        "options": {
+          "fileName": "task-line.txt",
+          "encoding": "utf8"
+        }
+      }
+    },
+    {
+      "id": "append-task-line",
+      "name": "Append Task Line to File",
+      "type": "n8n-nodes-base.readWriteFile",
+      "typeVersion": 1.1,
+      "position": [
+        1120,
+        300
+      ],
+      "parameters": {
+        "operation": "write",
+        "fileName": "/home/hatch/workspace/youtube-simplified-dev-code-camp/video-15-n8n-mcp/project/tasks.csv",
+        "dataPropertyName": "data",
+        "options": {
+          "append": true
+        }
+      }
+    },
+    {
+      "id": "respond-task",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.5,
+      "position": [
+        1340,
+        300
+      ],
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={{ { saved: true, line: $('Format Task').item.json.line } }}"
+      }
+    }
+  ],
+  "connections": {
+    "Webhook": {
+      "main": [
+        [
+          {
+            "node": "Format Task",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Task": {
+      "main": [
+        [
+          {
+            "node": "Prepare Task Line",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prepare Task Line": {
+      "main": [
+        [
+          {
+            "node": "Convert Task Line to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Convert Task Line to File": {
+      "main": [
+        [
+          {
+            "node": "Append Task Line to File",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Append Task Line to File": {
+      "main": [
+        [
+          {
+            "node": "Respond to Webhook",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "saveExecutionProgress": true,
+    "saveManualExecutions": true,
+    "saveDataErrorExecution": "all",
+    "saveDataSuccessExecution": "all",
+    "executionOrder": "v1"
+  }
+}
